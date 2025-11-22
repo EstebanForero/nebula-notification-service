@@ -1,252 +1,175 @@
 # Nebula Notification Service
 
-A Clean Architecture notification service for the Nebula chat system that handles room membership events and sends email and web push notifications.
-
-## Architecture
-
-This service follows **Clean Architecture** principles with clear separation of concerns:
-
-- **Domain Layer**: Pure business logic, entities, and use cases
-- **Application Layer**: Interfaces (ports) and use case orchestration
-- **Infrastructure Layer**: Concrete implementations of ports (PostgreSQL, RabbitMQ, Resend, Web Push)
-- **Interface Layer**: HTTP server and queue consumers
-- **Composition Root**: Dependency injection and application startup
+A microservice that handles real-time notifications for the Nebula chat system. It processes room membership events and sends email and web push notifications to users.
 
 ## Features
 
-- **Event-Driven**: Consumes room membership events from RabbitMQ
-- **Multi-Channel Notifications**: Sends both email (via Resend) and web push notifications
-- **JWT Authentication**: Secure web push subscription endpoint
-- **Clean Architecture**: Testable, maintainable code with dependency inversion
-- **TypeScript**: Full type safety and modern ES modules
+- Processes room member notifications (join/leave events) from RabbitMQ
+- Sends email notifications using Resend API
+- Sends web push notifications using VAPID keys
+- REST API endpoint for web push subscription management
+- JWT-based authentication for secure endpoint access
+- Built with TypeScript and Bun runtime
 
-## Prerequisites
+## Architecture
 
-- Bun runtime
-- PostgreSQL database
-- RabbitMQ message broker
-- Resend API key (for email)
-- VAPID keys (for web push)
+Clean Architecture implementation with clear separation of concerns:
 
-## Setup
+- **Domain Layer**: Business logic and models
+- **Application Layer**: Use cases for notification handling
+- **Infrastructure Layer**: External integrations (database, email, web push, queue)
+- **Interface Layer**: HTTP server and message queue consumer
 
-### 1. Install Dependencies
+## Technology Stack
 
-```bash
-bun install
-```
+- **Runtime**: Bun 1.1.37+
+- **Language**: TypeScript
+- **Database**: PostgreSQL
+- **Message Queue**: RabbitMQ
+- **Email Service**: Resend API
+- **Web Push**: Web Push API with VAPID
+- **Authentication**: JWT
 
-### 2. Environment Configuration
-
-Copy `.env.example` to `.env` and configure your environment variables:
-
-```bash
-cp .env.example .env
-```
+## Environment Variables
 
 Required environment variables:
-- `DATABASE_URL`: PostgreSQL connection string
-- `JWT_SECRET`: Secret for JWT token verification
-- `RABBIT_URL`: RabbitMQ connection string
-- `RESEND_API_KEY`: Resend API key for email
-- `FROM_EMAIL`: Sender email address
-- `WEBPUSH_VAPID_PUBLIC_KEY`: VAPID public key
-- `WEBPUSH_VAPID_PRIVATE_KEY`: VAPID private key
-- `WEBPUSH_VAPID_SUBJECT`: VAPID subject email
 
-### 3. Generate VAPID Keys (for Web Push)
+```env
+# Database
+DATABASE_URL=postgres://user:password@localhost:5432/database
 
-```bash
-bunx web-push generate-vapid-keys
+# JWT
+JWT_SECRET=your-secret-key
+
+# RabbitMQ
+RABBIT_URL=amqp://user:password@localhost:5672/vhost
+RABBIT_QUEUE=room_member_notifications
+
+# Email (Resend)
+RESEND_API_KEY=your-resend-api-key
+FROM_EMAIL=noreply@example.com
+
+# Web Push VAPID
+WEBPUSH_VAPID_PUBLIC_KEY=your-public-key
+WEBPUSH_VAPID_PRIVATE_KEY=your-private-key
+WEBPUSH_VAPID_SUBJECT=mailto:admin@example.com
+
+# Server
+HTTP_PORT=3010
+DEV_MODE=false
 ```
 
-Add the generated keys to your `.env` file.
+## Installation
 
-### 4. Database Setup
-
-Ensure your PostgreSQL database has the required schema:
-
-```sql
-CREATE TABLE users (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    username        TEXT NOT NULL UNIQUE,
-    email           TEXT NOT NULL UNIQUE,
-    password_hash   TEXT NOT NULL,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    webpush_endpoint TEXT,
-    webpush_p256dh   TEXT,
-    webpush_auth     TEXT
-);
-
-CREATE TABLE rooms (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name            TEXT NOT NULL,
-    visibility      TEXT NOT NULL DEFAULT 'public',
-    password_hash   TEXT NULL,
-    created_by      UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-    CONSTRAINT chk_room_visibility
-        CHECK (visibility IN ('public', 'private'))
-);
-
-CREATE TABLE room_members (
-    room_id     UUID NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
-    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role        TEXT NOT NULL DEFAULT 'member',
-    joined_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-    PRIMARY KEY (room_id, user_id),
-
-    CONSTRAINT chk_room_member_role
-        CHECK (role IN ('owner', 'member'))
-);
-```
-
-## Usage
-
-### Development
-
+Local development:
 ```bash
+# Install dependencies
+bun install
+
+# Copy environment variables
+cp .env.example .env
+
+# Start development server
 bun run dev
 ```
 
-### Production
+## Docker Usage
 
+Pull and run the Docker image:
 ```bash
-bun run start
+# Pull from Docker Hub
+docker pull esteban1930/nebula-notification-service:latest
+
+# Run with environment file
+docker run --env-file .env esteban1930/nebula-notification-service:latest
+
+# Or run with specific environment variables
+docker run \
+  -e DATABASE_URL=postgres://... \
+  -e JWT_SECRET=... \
+  -e RABBIT_URL=... \
+  -e RABBIT_QUEUE=room_member_notifications \
+  -e RESEND_API_KEY=... \
+  -e FROM_EMAIL=noreply@example.com \
+  -e WEBPUSH_VAPID_PUBLIC_KEY=... \
+  -e WEBPUSH_VAPID_PRIVATE_KEY=... \
+  -e WEBPUSH_VAPID_SUBJECT=mailto:admin@example.com \
+  -p 3010:3010 \
+  esteban1930/nebula-notification-service:latest
 ```
 
-### Type Checking
-
+Docker Compose (for testing):
 ```bash
-bun run type-check
+docker-compose -f docker-compose.test.yml up --build
 ```
-
-### Testing
-
-The project includes a comprehensive test suite using Bun's built-in test runner:
-
-```bash
-# Run all tests
-bun test
-
-# Run tests in watch mode
-bun run test:watch
-
-# Run only unit tests
-bun run test:unit
-
-# Run only integration tests
-bun run test:integration
-
-# Run tests with coverage
-bun run test:coverage
-```
-
-#### Test Structure
-
-```
-tests/
-├── setup.ts              # Global test configuration
-├── unit/                  # Unit tests
-│   ├── models.test.ts     # Domain model and mapper tests
-│   ├── *.test.ts          # Use case and infrastructure unit tests
-└── integration/           # Integration tests
-    └── http.test.ts       # HTTP endpoint integration tests
-```
-
-#### Clean Architecture Benefits for Testing
-
-The modular design makes testing straightforward:
-
-- **Unit Tests**: Can easily mock repository interfaces and external dependencies
-- **Domain Logic**: Pure functions that can be tested in isolation
-- **Use Cases**: Business logic tested with mocked infrastructure
-- **Integration Tests**: Real HTTP server and database interactions
-- **Fast Execution**: Unit tests run in milliseconds with Bun's fast runtime
 
 ## API Endpoints
 
 ### POST /webpush/subscribe
+Register a new web push subscription for a user.
 
-Register or update a web push subscription for the authenticated user.
+Headers:
+- `Authorization: Bearer <jwt_token>`
 
-**Authentication**: Bearer JWT token in `Authorization` header
-
-**Request Body**:
+Body:
 ```json
 {
   "subscription": {
     "endpoint": "https://fcm.googleapis.com/fcm/send/...",
     "keys": {
       "p256dh": "base64-encoded-public-key",
-      "auth": "base64-encoded-auth-key"
+      "auth": "base64-encoded-auth-secret"
     }
   }
 }
 ```
 
-**Response**:
-```json
-{
-  "status": "ok"
-}
-```
-
 ### GET /health
+Health check endpoint to verify service status.
 
-Health check endpoint.
+## Message Format
 
-**Response**:
+The service expects JSON messages on the RabbitMQ queue with the following format:
+
 ```json
 {
-  "status": "ok",
-  "timestamp": "2024-01-01T00:00:00.000Z"
-}
-```
-
-## Event Processing
-
-The service consumes room membership events from RabbitMQ queue `room_member.notifications`.
-
-**Event Format**:
-```json
-{
-  "user_id": "<uuid>",
-  "room_id": "<uuid>",
+  "user_id": "uuid",
+  "room_id": "uuid",
   "action": "joinedroom" | "leftroom"
 }
 ```
 
-For each event, the service:
-1. Validates the event and maps it to domain models
-2. Fetches the actor user and room
-3. Finds all room members except the actor
-4. Sends email notifications to all members
-5. Sends web push notifications to members with active subscriptions
+## Database Schema
 
-## Project Structure
+The service requires the `users` table to have these additional columns for web push:
 
+```sql
+ALTER TABLE users ADD COLUMN IF NOT EXISTS webpush_endpoint TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS webpush_p256dh TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS webpush_auth TEXT;
 ```
-src/
-  config/           # Environment configuration
-  domain/
-    models.ts       # Domain entities and DTOs
-    ports.ts        # Repository and service interfaces
-    usecases/       # Business logic use cases
-  infra/
-    db/             # PostgreSQL repositories
-    email/          # Resend email adapter
-    webpush/        # Web Push adapter
-    queue/          # RabbitMQ consumer
-    auth/           # JWT authentication
-    http/           # HTTP server and routes
-  app/              # Application module and dependency injection
-  main.ts           # Application entry point
+
+## VAPID Keys
+
+Generate VAPID keys for web push:
+```bash
+bunx web-push generate-vapid-keys
 ```
+
+## Testing
+
+Run unit tests:
+```bash
+bun test
+```
+
+## Production Deployment
+
+1. Set all required environment variables
+2. Ensure PostgreSQL and RabbitMQ are running
+3. Deploy the Docker image
+4. Configure your backend service to publish messages to the `room_member_notifications` queue
 
 ## License
 
-This project was created using `bun init` in bun v1.2.16. [Bun](https://bun.sh) is a fast all-in-one JavaScript runtime.
+Private software - Copyright © 2025

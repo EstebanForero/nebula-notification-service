@@ -49,7 +49,7 @@ export const appConfig: AppConfig = {
   },
   rabbitmq: {
     url: getRequiredEnv("RABBIT_URL"),
-    queue: getOptionalEnv("RABBIT_QUEUE", "room_member.notifications"),
+    queue: getOptionalEnv("RABBIT_QUEUE", "room_member_notifications"),
   },
   email: {
     resendApiKey: getRequiredEnv("RESEND_API_KEY"),

@@ -1,0 +1,55 @@
+services:
+  notification-service:
+    build: .
+    environment:
+      - DATABASE_URL=postgres://nebula:nebula123@postgres:5432/nebula
+      - JWT_SECRET=zdwrJg3LTkyhj_zlbNQBKw2d3zruC4I46wfNzuRhGy8qmUwOYOXUnlKYbMZqIzuitxC-xGrhU445lt0vjciVKw
+      - RABBIT_URL=amqp://nebula:nebula123@rabbitmq:5672/nebula
+      - RABBIT_QUEUE=room_member.notifications
+      - RESEND_API_KEY=re_your_actual_resend_api_key_here
+      - FROM_EMAIL=noreply@nebula.example.com
+      - WEBPUSH_VAPID_PUBLIC_KEY=BBYxHayr8UXJerM06-l8YNLTxEQA5zS3xW4u29rUXxPZsDsSXDYghf0Pvb8imkub4MboWOzlSvU7XsHhCJHXLz4
+      - WEBPUSH_VAPID_PRIVATE_KEY=hBHu_vs1GTEkemLdSdr1RGvALbwa7lnK8nnTe5cOGI8
+      - WEBPUSH_VAPID_SUBJECT=mailto:admin@nebula.example.com
+      - HTTP_PORT=3010
+      - DEV_MODE=false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - nebula-network
+
+  postgres:
+    image: postgres:18.1-alpine
+    environment:
+      POSTGRES_DB: nebula
+      POSTGRES_USER: nebula
+      POSTGRES_PASSWORD: nebula123
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nebula -d nebula"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nebula-network
+
+  rabbitmq:
+    image: rabbitmq:4.1.5-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: nebula
+      RABBITMQ_DEFAULT_PASS: nebula123
+      RABBITMQ_DEFAULT_VHOST: nebula
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nebula-network
+
+networks:
+  nebula-network:
+    driver: bridge
+    internal: true

@@ -18,7 +18,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   let useCase: HandleRoomMemberNotificationUseCase;
 
   beforeEach(() => {
-    // Create mock dependencies
     mockUserRepo = {
       findById: mock(),
       updateWebPushSubscription: mock(),
@@ -50,7 +49,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   });
 
   test("should send notifications to all room members when actor joins room", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
     const recipient1Id = "550e8400-e29b-41d4-a716-446655440002";
@@ -86,29 +84,22 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       id: recipient2Id,
       username: "recipient2",
       email: "recipient2@example.com",
-      // No web push subscription for recipient2
     };
 
     const recipients = [recipient1, recipient2];
 
-    // Mock repository calls
     (mockUserRepo.findById as any).mockResolvedValue(actor);
     (mockRoomRepo.findById as any).mockResolvedValue(room);
     (mockRoomMembersRepo.findMembersExcept as any).mockResolvedValue(recipients);
 
-    // Mock notifier calls (return resolved promises)
     (mockEmailNotifier.sendRoomActionEmail as any).mockResolvedValue(undefined);
     (mockWebPushNotifier.sendRoomActionPush as any).mockResolvedValue(undefined);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert
     expect(mockUserRepo.findById).toHaveBeenCalledWith(actorId);
     expect(mockRoomRepo.findById).toHaveBeenCalledWith(roomId);
     expect(mockRoomMembersRepo.findMembersExcept).toHaveBeenCalledWith(roomId, actorId);
-
-    // Both recipients should receive email notifications
     expect(mockEmailNotifier.sendRoomActionEmail).toHaveBeenCalledTimes(2);
     expect(mockEmailNotifier.sendRoomActionEmail).toHaveBeenCalledWith(
       recipient1,
@@ -122,8 +113,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       actor,
       RoomAction.JoinedRoom
     );
-
-    // Only recipient1 should receive web push (has subscription)
     expect(mockWebPushNotifier.sendRoomActionPush).toHaveBeenCalledTimes(1);
     expect(mockWebPushNotifier.sendRoomActionPush).toHaveBeenCalledWith(
       recipient1,
@@ -134,7 +123,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   });
 
   test("should handle notification when actor leaves room", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
     const recipientId = "550e8400-e29b-41d4-a716-446655440002";
@@ -162,19 +150,14 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       email: "recipient@example.com",
     };
 
-    // Mock repository calls
     (mockUserRepo.findById as any).mockResolvedValue(actor);
     (mockRoomRepo.findById as any).mockResolvedValue(room);
     (mockRoomMembersRepo.findMembersExcept as any).mockResolvedValue([recipient]);
-
-    // Mock notifier calls
     (mockEmailNotifier.sendRoomActionEmail as any).mockResolvedValue(undefined);
     (mockWebPushNotifier.sendRoomActionPush as any).mockResolvedValue(undefined);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert
     expect(mockEmailNotifier.sendRoomActionEmail).toHaveBeenCalledWith(
       recipient,
       room,
@@ -184,7 +167,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   });
 
   test("should handle missing actor gracefully", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
 
@@ -194,13 +176,10 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       action: RoomAction.JoinedRoom,
     };
 
-    // Mock actor not found
     (mockUserRepo.findById as any).mockResolvedValue(null);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert
     expect(mockUserRepo.findById).toHaveBeenCalledWith(actorId);
     expect(mockRoomRepo.findById).not.toHaveBeenCalled();
     expect(mockRoomMembersRepo.findMembersExcept).not.toHaveBeenCalled();
@@ -209,7 +188,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   });
 
   test("should handle missing room gracefully", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
 
@@ -225,14 +203,11 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       email: "actor@example.com",
     };
 
-    // Mock actor found but room not found
     (mockUserRepo.findById as any).mockResolvedValue(actor);
     (mockRoomRepo.findById as any).mockResolvedValue(null);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert
     expect(mockUserRepo.findById).toHaveBeenCalledWith(actorId);
     expect(mockRoomRepo.findById).toHaveBeenCalledWith(roomId);
     expect(mockRoomMembersRepo.findMembersExcept).not.toHaveBeenCalled();
@@ -241,7 +216,6 @@ describe("HandleRoomMemberNotificationUseCase", () => {
   });
 
   test("should continue processing other recipients when one notification fails", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
     const recipient1Id = "550e8400-e29b-41d4-a716-446655440002";
@@ -278,25 +252,20 @@ describe("HandleRoomMemberNotificationUseCase", () => {
 
     const recipients = [recipient1, recipient2];
 
-    // Mock repository calls
     (mockUserRepo.findById as any).mockResolvedValue(actor);
     (mockRoomRepo.findById as any).mockResolvedValue(room);
     (mockRoomMembersRepo.findMembersExcept as any).mockResolvedValue(recipients);
 
-    // Mock email failure for first recipient, success for second
     (mockEmailNotifier.sendRoomActionEmail as any)
       .mockRejectedValueOnce(new Error("Email service down"))
       .mockResolvedValueOnce(undefined);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert - both should be attempted even though first fails
     expect(mockEmailNotifier.sendRoomActionEmail).toHaveBeenCalledTimes(2);
   });
 
   test("should handle empty recipients list", async () => {
-    // Arrange
     const actorId = "550e8400-e29b-41d4-a716-446655440000";
     const roomId = "550e8400-e29b-41d4-a716-446655440001";
 
@@ -317,15 +286,12 @@ describe("HandleRoomMemberNotificationUseCase", () => {
       name: "Test Room",
     };
 
-    // Mock repository calls
     (mockUserRepo.findById as any).mockResolvedValue(actor);
     (mockRoomRepo.findById as any).mockResolvedValue(room);
-    (mockRoomMembersRepo.findMembersExcept as any).mockResolvedValue([]); // Empty recipients
+    (mockRoomMembersRepo.findMembersExcept as any).mockResolvedValue([]);
 
-    // Act
     await useCase.execute(notification);
 
-    // Assert
     expect(mockRoomMembersRepo.findMembersExcept).toHaveBeenCalledWith(roomId, actorId);
     expect(mockEmailNotifier.sendRoomActionEmail).not.toHaveBeenCalled();
     expect(mockWebPushNotifier.sendRoomActionPush).not.toHaveBeenCalled();

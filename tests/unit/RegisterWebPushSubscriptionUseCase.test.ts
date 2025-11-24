@@ -8,7 +8,6 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
   let useCase: RegisterWebPushSubscriptionUseCase;
 
   beforeEach(() => {
-    // Create mock repository with all required methods
     mockUserRepository = {
       findById: mock(),
       updateWebPushSubscription: mock(),
@@ -18,7 +17,6 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
   });
 
   test("should successfully register web push subscription for existing user", async () => {
-    // Arrange
     const userId = "550e8400-e29b-41d4-a716-446655440000";
     const mockUser: User = {
       id: userId,
@@ -33,14 +31,11 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
       auth: "test-auth-key",
     };
 
-    // Mock the repository calls
     (mockUserRepository.findById as any).mockResolvedValue(mockUser);
     (mockUserRepository.updateWebPushSubscription as any).mockResolvedValue(undefined);
 
-    // Act
     await useCase.execute(command);
 
-    // Assert
     expect(mockUserRepository.findById).toHaveBeenCalledWith(userId);
     expect(mockUserRepository.updateWebPushSubscription).toHaveBeenCalledWith(
       userId,
@@ -51,7 +46,6 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
   });
 
   test("should throw error when user does not exist", async () => {
-    // Arrange
     const userId = "550e8400-e29b-41d4-a716-446655440000";
     const command = {
       userId,
@@ -60,17 +54,14 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
       auth: "test-auth-key",
     };
 
-    // Mock user not found
     (mockUserRepository.findById as any).mockResolvedValue(null);
 
-    // Act & Assert
     await expect(useCase.execute(command)).rejects.toThrow("User not found");
     expect(mockUserRepository.findById).toHaveBeenCalledWith(userId);
     expect(mockUserRepository.updateWebPushSubscription).not.toHaveBeenCalled();
   });
 
   test("should propagate repository errors", async () => {
-    // Arrange
     const userId = "550e8400-e29b-41d4-a716-446655440000";
     const mockUser: User = {
       id: userId,
@@ -90,7 +81,6 @@ describe("RegisterWebPushSubscriptionUseCase", () => {
     (mockUserRepository.findById as any).mockResolvedValue(mockUser);
     (mockUserRepository.updateWebPushSubscription as any).mockRejectedValue(dbError);
 
-    // Act & Assert
     await expect(useCase.execute(command)).rejects.toThrow("Database connection failed");
     expect(mockUserRepository.findById).toHaveBeenCalledWith(userId);
     expect(mockUserRepository.updateWebPushSubscription).toHaveBeenCalledWith(

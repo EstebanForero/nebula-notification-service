@@ -160,8 +160,13 @@ bunx web-push generate-vapid-keys
 
 Run unit tests:
 ```bash
-bun test
+bun test            # or npm run test
+bun test:unit       # only unit tests (mocked, no external services)
 ```
+
+Testing:
+- Unit: `bun test`
+- Integration (starts Postgres/RabbitMQ via Compose, runs tests locally, then tears down): `bun run test:integration:docker`
 
 ## Production Deployment
 

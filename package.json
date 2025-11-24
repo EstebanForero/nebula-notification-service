@@ -10,8 +10,11 @@
     "build": "bun build src/main.ts --outdir dist --target bun",
     "type-check": "tsc --noEmit",
     "test": "bun test --preload ./tests/setup.ts",
+    "test:unit": "bun test tests/unit --preload ./tests/setup.ts",
+    "test:integration": "NODE_ENV=integration bun test tests/integration --preload ./tests/setup.integration.ts",
     "test:watch": "bun test --watch --preload ./tests/setup.ts",
-    "test:coverage": "bun test --coverage --preload ./tests/setup.ts"
+    "test:coverage": "bun test --coverage --preload ./tests/setup.ts",
+    "test:integration:docker": "sh -c 'set -e; echo \"[integration] bringing up services\"; docker compose -f docker-compose.integration.yml up -d --remove-orphans; echo \"[integration] waiting for health (max 60s)\"; deadline=$(( $(date +%s) + 60 )); while true; do pg=$(docker inspect -f \"{{.State.Health.Status}}\" nebula-notification-service-postgres-1 2>/dev/null || echo \"unknown\"); mq=$(docker inspect -f \"{{.State.Health.Status}}\" nebula-notification-service-rabbitmq-1 2>/dev/null || echo \"unknown\"); echo \"[integration] health postgres=$pg rabbitmq=$mq\"; if [ \"$pg\" = \"healthy\" ] && [ \"$mq\" = \"healthy\" ]; then break; fi; if [ $(date +%s) -ge $deadline ]; then echo \"[integration] health check timeout\" >&2; exit 1; fi; sleep 2; done; echo \"[integration] running bun tests\"; NODE_ENV=integration bun test tests/integration --preload ./tests/setup.integration.ts; echo \"[integration] tearing down services\"; docker compose -f docker-compose.integration.yml down --remove-orphans'"
   },
   "dependencies": {
     "amqplib": "^0.10.9",
